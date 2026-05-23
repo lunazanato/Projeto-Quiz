@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Quiz — Fundamentos de IA</title>
+<link rel="shortcut icon" href="imagens/robo.webp" type="image/x-icon">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet"/>
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #161921;
+    --surface2: #1e2230;
+    --border: rgba(255,255,255,0.08);
+    --border-strong: rgba(255,255,255,0.15);
+    --text: #e8eaf0;
+    --text-muted: #7a8099;
+    --text-dim: #4a5168;
+    --accent: #6ee7b7;
+    --accent-dim: rgba(110,231,183,0.12);
+    --accent-glow: rgba(110,231,183,0.25);
+    --wrong: #f87171;
+    --wrong-dim: rgba(248,113,113,0.1);
+    --gold: #fbbf24;
+    --gold-dim: rgba(251,191,36,0.12);
+    --easy: #34d399;
+    --medium: #60a5fa;
+    --hard: #f472b6;
+    --extreme: #f87171;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Lora', Georgia, serif;
+    min-height: 100vh;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  /* NOISE TEXTURE */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.6;
+  }
+
+  /* GRID LINES */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(110,231,183,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(110,231,183,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 48px 24px 80px;
+  }
+
+  /* HEADER */
+  .header {
+    text-align: center;
+    margin-bottom: 56px;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .header-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--accent-dim);
+    border: 1px solid var(--accent-glow);
+    color: var(--accent);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 6px 14px;
+    border-radius: 100px;
+    margin-bottom: 24px;
+  }
+
+  .header-badge::before { content: '◆'; font-size: 8px; }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(36px, 6vw, 58px);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    color: #fff;
+    margin-bottom: 16px;
+  }
+
+  h1 span {
+    color: var(--accent);
+    font-style: italic;
+    font-family: 'Lora', serif;
+    font-weight: 400;
+  }
+
+  .header-sub {
+    font-size: 15px;
+    color: var(--text-muted);
+    max-width: 480px;
+    margin: 0 auto;
+  }
+
+  /* PROGRESS */
+  .progress-bar-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    height: 6px;
+    margin-bottom: 40px;
+    overflow: hidden;
+    animation: fadeUp 0.6s 0.1s ease both;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #34d399);
+    border-radius: 100px;
+    transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    width: 0%;
+  }
+
+  .progress-info {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+    animation: fadeUp 0.6s 0.1s ease both;
+  }
+
+  /* DIFFICULTY BADGE */
+  .diff-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    padding: 3px 10px;
+    border-radius: 100px;
+    margin-bottom: 18px;
+    font-weight: 500;
+  }
+  .diff-badge::before { content: '●'; font-size: 7px; }
+  .diff-easy   { background: rgba(52,211,153,0.1); color: var(--easy); border: 1px solid rgba(52,211,153,0.2); }
+  .diff-medium { background: rgba(96,165,250,0.1); color: var(--medium); border: 1px solid rgba(96,165,250,0.2); }
+  .diff-hard   { background: rgba(244,114,182,0.1); color: var(--hard); border: 1px solid rgba(244,114,182,0.2); }
+  .diff-extreme{ background: rgba(248,113,113,0.1); color: var(--extreme); border: 1px solid rgba(248,113,113,0.2); }
+
+  /* QUESTION CARD */
+  .question-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 36px;
+    margin-bottom: 20px;
+    position: relative;
+    overflow: hidden;
+    animation: fadeUp 0.5s ease both;
+  }
+
+  .question-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .question-card.answered::before { opacity: 1; }
+
+  .q-number {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .q-number::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .q-text {
+    font-size: 18px;
+    font-weight: 500;
+    color: #fff;
+    line-height: 1.5;
+    margin-bottom: 28px;
+  }
+
+  /* OPTIONS */
+  .options { display: flex; flex-direction: column; gap: 10px; }
+
+  .option {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 18px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-size: 15px;
+    color: var(--text);
+    text-align: left;
+    line-height: 1.5;
+    width: 100%;
+    font-family: 'Lora', serif;
+  }
+
+  .option:hover:not(:disabled) {
+    border-color: var(--accent-glow);
+    background: rgba(110,231,183,0.04);
+    transform: translateX(3px);
+  }
+
+  .option:disabled { cursor: default; }
+
+  .opt-letter {
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border-strong);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+    transition: all 0.2s;
+    margin-top: 1px;
+  }
+
+  .option.correct {
+    background: rgba(52,211,153,0.08);
+    border-color: rgba(52,211,153,0.4);
+  }
+  .option.correct .opt-letter {
+    background: var(--accent);
+    color: #0d0f14;
+    border-color: var(--accent);
+    font-weight: 700;
+  }
+
+  .option.wrong {
+    background: var(--wrong-dim);
+    border-color: rgba(248,113,113,0.3);
+  }
+  .option.wrong .opt-letter {
+    background: var(--wrong);
+    color: #0d0f14;
+    border-color: var(--wrong);
+    font-weight: 700;
+  }
+
+  .option.dimmed {
+    opacity: 0.35;
+  }
+
+  /* EXPLANATION */
+  .explanation {
+    margin-top: 24px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 12px 12px 0;
+    padding: 20px 22px;
+    font-size: 14px;
+    color: var(--text-muted);
+    line-height: 1.7;
+    display: none;
+    animation: expandIn 0.3s ease;
+  }
+
+  .explanation.visible { display: block; }
+
+  .explanation strong { color: var(--accent); font-style: italic; font-weight: 500; }
+
+  .expl-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--accent);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .expl-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgba(110,231,183,0.2);
+  }
+
+  /* NEXT BUTTON */
+  .btn-next {
+    display: none;
+    margin-top: 20px;
+    background: var(--accent);
+    color: #0d0f14;
+    border: none;
+    border-radius: 12px;
+    padding: 14px 28px;
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: all 0.2s;
+    width: 100%;
+  }
+
+  .btn-next:hover { background: #34d399; transform: translateY(-1px); }
+  .btn-next:active { transform: translateY(0); }
+  .btn-next.visible { display: block; animation: fadeUp 0.3s ease both; }
+
+  /* RESULT SCREEN */
+  .result-screen {
+    display: none;
+    text-align: center;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .result-screen.visible { display: block; }
+
+  .score-ring {
+    width: 160px;
+    height: 160px;
+    margin: 0 auto 32px;
+    position: relative;
+  }
+
+  .score-ring svg {
+    transform: rotate(-90deg);
+    width: 100%;
+    height: 100%;
+  }
+
+  .score-ring-bg {
+    fill: none;
+    stroke: var(--surface2);
+    stroke-width: 10;
+  }
+
+  .score-ring-fill {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 10;
+    stroke-linecap: round;
+    stroke-dasharray: 440;
+    stroke-dashoffset: 440;
+    transition: stroke-dashoffset 1.2s cubic-bezier(0.4, 0, 0.2, 1) 0.3s;
+  }
+
+  .score-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .score-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 40px;
+    font-weight: 800;
+    color: #fff;
+    line-height: 1;
+  }
+
+  .score-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .result-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 32px;
+    font-weight: 800;
+    color: #fff;
+    margin-bottom: 10px;
+    line-height: 1.1;
+  }
+
+  .result-sub {
+    font-size: 15px;
+    color: var(--text-muted);
+    margin-bottom: 36px;
+    max-width: 440px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 12px;
+  }
+
+  .stat-val {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 800;
+    color: #fff;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+
+  .stat-lbl {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+  }
+
+  .btn-restart {
+    background: transparent;
+    color: var(--accent);
+    border: 1px solid var(--accent-glow);
+    border-radius: 12px;
+    padding: 14px 36px;
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-restart:hover {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+  }
+
+  /* REVIEW */
+  .review-list { margin-top: 40px; text-align: left; }
+
+  .review-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 22px;
+    margin-bottom: 12px;
+  }
+
+  .review-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  .review-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+
+  .review-icon.ok  { background: rgba(52,211,153,0.15); color: var(--easy); }
+  .review-icon.bad { background: var(--wrong-dim); color: var(--wrong); }
+
+  .review-q {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.4;
+  }
+
+  .review-answer {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 6px;
+  }
+
+  .review-answer span { color: var(--accent); }
+
+  /* ANIMATIONS */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes expandIn {
+    from { opacity: 0; transform: scaleY(0.95); }
+    to   { opacity: 1; transform: scaleY(1); }
+  }
+
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+
+  .shake { animation: shake 0.3s ease; }
+
+  /* RESPONSIVE */
+  @media (max-width: 520px) {
+    .question-card { padding: 22px 18px; }
+    .q-text { font-size: 16px; }
+    .option { font-size: 14px; padding: 12px 14px; }
+    .stats-grid { grid-template-columns: repeat(3, 1fr); }
+    .stat-val { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- HEADER -->
+  <header class="header">
+    <div class="header-badge">Análise e Desenvolvimento de Sistemas</div>
+    <h1>Fundamentos de<br><span>Inteligência Artificial</span></h1>
+    <p class="header-sub">Quiz baseado nas aulas 1 a 9 — 10 questões, do fácil ao extremamente difícil.</p>
+  </header>
+
+  <!-- PROGRESS -->
+  <div class="progress-info">
+    <span id="prog-label">Questão 1 de 10</span>
+    <span id="score-live">0 acertos</span>
+  </div>
+  <div class="progress-bar-wrap">
+    <div class="progress-bar-fill" id="prog-bar"></div>
+  </div>
+
+  <!-- QUIZ AREA -->
+  <div id="quiz-area"></div>
+
+  <!-- RESULT SCREEN -->
+  <div class="result-screen" id="result-screen">
+    <div class="score-ring">
+      <svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+        <circle class="score-ring-bg" cx="80" cy="80" r="70"/>
+        <circle class="score-ring-fill" id="ring-fill" cx="80" cy="80" r="70"/>
+      </svg>
+      <div class="score-center">
+        <div class="score-num" id="final-score">0</div>
+        <div class="score-label">de 10</div>
+      </div>
+    </div>
+
+    <div class="result-title" id="result-title">Bom trabalho!</div>
+    <p class="result-sub" id="result-sub">Você completou o quiz de Fundamentos de IA.</p>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-val" id="stat-acertos" style="color: var(--easy)">0</div>
+        <div class="stat-lbl">Acertos</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="stat-erros" style="color: var(--wrong)">0</div>
+        <div class="stat-lbl">Erros</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="stat-perc" style="color: var(--gold)">0%</div>
+        <div class="stat-lbl">Aproveitamento</div>
+      </div>
+    </div>
+
+    <button class="btn-restart" onclick="restart()">↺ Reiniciar quiz</button>
+
+    <div class="review-list" id="review-list"></div>
+  </div>
+
+</div>
+
+<script>
+const questions = [
+  {
+    id: 1,
+    difficulty: 'easy',
+    diffLabel: 'Fácil',
+    aula: 'Aula 1',
+    text: 'Qual é a principal diferença entre o modelo de IA tradicional baseado em regras e o Machine Learning (ML)?',
+    options: [
+      'O modelo tradicional é mais rápido porque usa hardware especializado, enquanto o ML usa processadores comuns.',
+      'O modelo tradicional utiliza regras rígidas (if/else) definidas manualmente e falha diante do imprevisto, enquanto o ML recebe dados e respostas para criar suas próprias regras.',
+      'O ML é uma versão simplificada do modelo tradicional, sendo usada apenas em dispositivos móveis.',
+      'O modelo tradicional aprende com dados não rotulados, enquanto o ML depende exclusivamente de regras escritas por humanos.',
+      'Não há diferença prática entre os dois modelos; ambos utilizam a mesma abordagem de treinamento.'
+    ],
+    correct: 1,
+    explanation: '<strong>B é a correta.</strong> A distinção central está na origem das regras: no modelo tradicional, um programador escreve todas as condições manualmente (if/else), o que o torna frágil diante de situações imprevistas. No ML, o sistema recebe pares de dados e respostas e <em>aprende a criar as próprias regras</em>. A alternativa A confunde o critério (hardware vs. abordagem). C inverte os conceitos. D troca os papéis dos dois modelos. E é falsa, pois a diferença é fundamental e estrutural.'
+  },
+  {
+    id: 2,
+    difficulty: 'easy',
+    diffLabel: 'Fácil',
+    aula: 'Aula 2',
+    text: 'O que é tokenização no contexto dos Modelos de Linguagem de Grande Escala (LLMs)?',
+    options: [
+      'É o processo de criptografar os dados de entrada antes de enviá-los ao modelo para garantir privacidade.',
+      'É a técnica de dividir o texto em unidades menores chamadas tokens, que são convertidas em IDs numéricos para facilitar o processamento.',
+      'É o mecanismo pelo qual o LLM decide quais palavras devem ser removidas do texto por serem irrelevantes.',
+      'É o processo de autenticação do usuário para que ele possa utilizar a API do modelo de linguagem.',
+      'É a forma como o modelo armazena respostas anteriores em uma memória permanente para reutilizá-las futuramente.'
+    ],
+    correct: 1,
+    explanation: '<strong>B é a correta.</strong> Tokenização é a quebra do texto em unidades menores (tokens), convertidas em IDs numéricos, o que facilita o processamento de palavras raras e reduz o vocabulário base do modelo. A descreve criptografia, sem relação com o tema. C descreve uma filtragem semântica inexistente como etapa de tokenização. D confunde o termo com autenticação de API. E descreve uma memória persistente, que não existe nos LLMs por padrão.'
+  },
+  {
+    id: 3,
+    difficulty: 'easy',
+    diffLabel: 'Fácil',
+    aula: 'Aula 7',
+    text: 'Qual é a diferença entre plataformas No-Code e Low-Code?',
+    options: [
+      'No-Code exige pelo menos conhecimento básico de HTML, enquanto Low-Code não requer nenhum código.',
+      'No-Code é exclusivo para criação de aplicativos móveis; Low-Code é usado somente para sistemas web.',
+      'No-Code é 100% visual e não exige código manual, enquanto Low-Code é híbrido, combinando interface visual com inserção de código.',
+      'Low-Code e No-Code são termos sinônimos para a mesma categoria de ferramentas de desenvolvimento visual.',
+      'No-Code gera Vendor Lock-in apenas em projetos pequenos; Low-Code resolve esse problema com código personalizado.'
+    ],
+    correct: 2,
+    explanation: '<strong>C é a correta.</strong> Conforme abordado em aula, No-Code é 100% visual — sem código manual — enquanto Low-Code é um modelo híbrido que combina interface visual com inserção pontual de código. A inverte os conceitos. B restringe erroneamente as plataformas a tipos de aplicativo. D iguala os termos que são distintos. E minimiza indevidamente o problema de Vendor Lock-in, que é crônico em ambos os modelos, independentemente do tamanho do projeto.'
+  },
+  {
+    id: 4,
+    difficulty: 'medium',
+    diffLabel: 'Mediana',
+    aula: 'Aula 3',
+    text: 'O Framework PTCFR estrutura um prompt ideal. Quais são os cinco componentes que o compõem?',
+    options: [
+      'Pergunta, Tempo, Criatividade, Forma e Resposta.',
+      'Papel, Tarefa, Contexto, Formato e Restrições.',
+      'Prompt, Tipo, Contexto, Filtro e Resultado.',
+      'Pessoa, Token, Criatividade, Framework e Revisão.',
+      'Parâmetro, Técnica, Configuração, Função e Refinamento.'
+    ],
+    correct: 1,
+    explanation: '<strong>B é a correta.</strong> O Framework PTCFR, apresentado na Aula 3, define os componentes: <em>Papel</em> (quem a IA deve ser), <em>Tarefa</em> (o que fazer), <em>Contexto</em> (informações de apoio), <em>Formato</em> (como apresentar a resposta) e <em>Restrições</em> (limites e condições). As demais alternativas são distratores que alteram ou inventam componentes que não fazem parte do framework original ensinado em aula.'
+  },
+  {
+    id: 5,
+    difficulty: 'medium',
+    diffLabel: 'Mediana',
+    aula: 'Aula 4',
+    text: 'O que é a técnica Chain-of-Thought (CoT) na Engenharia de Prompt Avançada?',
+    options: [
+      'É uma técnica que encadeia múltiplos modelos de IA em sequência para que cada um refine a resposta do anterior.',
+      'É o processo de criar um prompt com exemplos de perguntas e respostas anteriores para ensinar o padrão desejado.',
+      'É a estratégia de forçar a IA a externalizar seu raciocínio passo a passo antes de apresentar a resposta final, reduzindo erros lógicos por ancoragem.',
+      'É um método de prompt que compara a resposta gerada com um banco de dados externo para verificar factualidade.',
+      'É a técnica de dividir um prompt longo em vários prompts menores encadeados, cada um enviado separadamente.'
+    ],
+    correct: 2,
+    explanation: '<strong>C é a correta.</strong> Chain-of-Thought (CoT) consiste em instruir a IA a pensar passo a passo, explicitando seu raciocínio antes da resposta final. Esse processo de ancoragem reduz erros lógicos. A descreve um pipeline de múltiplos modelos, que não é CoT. B descreve Few-Shot prompting. D descreve ancoragem em base de dados externa (RAG). E descreve quebra de prompt em chunks, outra técnica diferente.'
+  },
+  {
+    id: 6,
+    difficulty: 'medium',
+    diffLabel: 'Mediana',
+    aula: 'Aula 9',
+    text: 'Qual é a principal diferença conceitual entre um Chatbot e um Agente de IA?',
+    options: [
+      'Chatbots são versões mais avançadas dos Agentes, pois possuem memória permanente e capacidade de aprendizado contínuo.',
+      'Um Agente de IA apenas responde a perguntas, enquanto um Chatbot age autonomamente no ambiente para cumprir metas.',
+      'Chatbots são construídos com redes neurais, enquanto Agentes de IA usam exclusivamente árvores de decisão.',
+      'Um Chatbot apenas responde a perguntas, enquanto um Agente age autonomamente no ambiente para cumprir metas, tomando decisões e utilizando ferramentas.',
+      'Não há diferença: ambos utilizam a mesma arquitetura de Modelo + Memória + Ferramentas.'
+    ],
+    correct: 3,
+    explanation: '<strong>D é a correta.</strong> A distinção central, vista na Aula 9, é que o Chatbot é reativo — apenas responde — enquanto o Agente é proativo e autônomo, agindo no ambiente para cumprir metas, podendo usar ferramentas e executar ações reais. A inverte a hierarquia. B inverte exatamente as definições. C classifica erroneamente os sistemas pelo tipo de rede interna. E é falsa porque a arquitetura Modelo + Memória + Ferramentas é específica dos Agentes.'
+  },
+  {
+    id: 7,
+    difficulty: 'hard',
+    diffLabel: 'Difícil',
+    aula: 'Aula 2',
+    text: 'Por que os LLMs "alucinam", ou seja, geram informações factualmente incorretas com aparente confiança?',
+    options: [
+      'Porque os LLMs não têm acesso à internet em tempo real e, portanto, todas as suas respostas são baseadas em dados desatualizados.',
+      'Porque a prioridade matemática do modelo é maximizar a continuidade estatística do fluxo de texto, e não verificar a veracidade factual das informações geradas.',
+      'Porque os servidores que hospedam os LLMs frequentemente sofrem erros de hardware que corrompem as respostas.',
+      'Porque os modelos foram treinados intencionalmente para gerar respostas criativas, priorizando originalidade sobre a factualidade.',
+      'Porque a janela de contexto é sempre muito pequena para armazenar fatos suficientes, forçando o modelo a inventar o restante.'
+    ],
+    correct: 1,
+    explanation: '<strong>B é a correta.</strong> Os LLMs são, em sua essência, sistemas avançados de autocompletar texto. Sua função matemática é calcular a probabilidade do próximo token mais coerente com o fluxo — não verificar se a informação é verdadeira. A falta de acesso em tempo real (A) pode causar desatualização, mas não explica a alucinação. C é falsa. D confunde geração criativa com o mecanismo matemático de predição. E é parcialmente verdadeira (contexto estourado causa confusão), mas não explica a causa raiz da alucinação.'
+  },
+  {
+    id: 8,
+    difficulty: 'hard',
+    diffLabel: 'Difícil',
+    aula: 'Aula 5',
+    text: 'Na programação assistida por IA, qual é a "regra de ouro" apresentada em aula e por que ela é fundamental?',
+    options: [
+      'Sempre usar o GitHub Copilot, pois é a única ferramenta integrada ao VS Code que garante código sem bugs.',
+      'Nunca usar código gerado pela IA em produção sem antes submetê-lo a uma revisão de outro desenvolvedor humano sênior.',
+      'Nunca usar código que você não entende, pois assumir responsabilidade por código incompreensível gera riscos técnicos e de segurança.',
+      'Sempre executar o código gerado pela IA em um ambiente de sandbox isolado antes de integrá-lo ao projeto principal.',
+      'Nunca solicitar que a IA refatore código legado, pois ela pode introduzir incompatibilidades com sistemas existentes.'
+    ],
+    correct: 2,
+    explanation: '<strong>C é a correta.</strong> A Aula 5 estabelece explicitamente: <em>"nunca use código que você não entende"</em>. Isso é fundamental porque o desenvolvedor é responsável pelo que vai para produção — código copiado sem compreensão cria dívida técnica, vulnerabilidades de segurança e impossibilita manutenção. A restringe a ferramenta sem embasamento. B impõe uma regra de processo não mencionada em aula. D é uma boa prática geral, mas não é a regra de ouro do conteúdo. E é incorreta; refatoração é uma das funcionalidades destacadas como positiva da IA copiloto.'
+  },
+  {
+    id: 9,
+    difficulty: 'extreme',
+    diffLabel: 'Extremamente Difícil',
+    aula: 'Aula 2',
+    text: 'O mecanismo de Self-Attention, introduzido nos Transformers em 2017, representa uma ruptura com arquiteturas anteriores. Qual é a característica fundamental que o distingue e qual problema ele resolve?',
+    options: [
+      'O Self-Attention processa o texto token por token em sequência, mantendo um estado oculto que acumula contexto, resolvendo o problema de esquecimento de longo prazo das redes recorrentes.',
+      'O Self-Attention comprime o texto inteiro em um único vetor de contexto fixo antes do processamento, eliminando a necessidade de tokenização e reduzindo o custo computacional.',
+      'O Self-Attention permite que o modelo processe a frase inteira simultaneamente, calculando relações de relevância entre todos os tokens entre si — independentemente da distância —, o que resolve a incapacidade das redes anteriores de ligar palavras distantes por contexto.',
+      'O Self-Attention substitui completamente as camadas de redes neurais densas por operações de produto vetorial, eliminando a necessidade de ajuste de pesos durante o treinamento.',
+      'O Self-Attention é um mecanismo que faz o modelo "prestar atenção" apenas aos tokens mais recentes da janela de contexto, ignorando automaticamente informações antigas para evitar contradições.'
+    ],
+    correct: 2,
+    explanation: '<strong>C é a correta.</strong> O Self-Attention (2017) permite que o Transformer processe a frase <em>inteira de uma vez</em>, calculando dinamicamente o grau de relevância de cada token em relação a todos os outros, independentemente da distância entre eles. Isso resolve o principal gargalo das redes recorrentes (RNNs/LSTMs), que processavam sequencialmente e tinham dificuldade em conectar palavras muito distantes. A descreve exatamente o funcionamento das RNNs que os Transformers vieram superar. B descreve o bottleneck de encoder-decoder antigo. D é falsa; pesos continuam existindo e são ajustados. E inverte o comportamento: Self-Attention considera o contexto global, não apenas os tokens recentes.'
+  },
+  {
+    id: 10,
+    difficulty: 'extreme',
+    diffLabel: 'Extremamente Difícil',
+    aula: 'Aula 9',
+    text: 'Em agentes de IA, o mecanismo de Function Calling ocorre dentro do Loop ReAct. Qual é a sequência correta do loop e como o Function Calling se encaixa nessa arquitetura?',
+    options: [
+      'O loop é: Action → Thought → Observation. O Function Calling ocorre na fase Action, onde o LLM executa diretamente o código no sistema operacional sem intermediários.',
+      'O loop é: Thought → Action → Observation. Na fase Action, o LLM não executa código diretamente; ele emite uma solicitação estruturada em JSON (Function Calling) que o framework interpreta e executa como código real, retornando o resultado como nova Observation.',
+      'O loop é: Observation → Action → Thought. O Function Calling é a etapa em que o agente observa o ambiente, e o framework decide autonomamente qual ação tomar sem envolver o LLM novamente.',
+      'O loop é: Thought → Observation → Action. O Function Calling é um protocolo HTTP direto entre o LLM e APIs externas, eliminando a necessidade de um framework intermediário.',
+      'O loop é: Thought → Action → Observation, mas o Function Calling só ocorre na fase de Thought, quando o modelo planeja quais ferramentas utilizará, sem gerar nenhuma saída estruturada.'
+    ],
+    correct: 1,
+    explanation: '<strong>B é a correta.</strong> O Loop ReAct funciona na ordem <em>Thought → Action → Observation</em>: o LLM raciocina (Thought), decide uma ação e emite um Function Calling — uma solicitação estruturada em JSON com o nome da função e parâmetros. O framework (não o LLM) intercepta esse JSON, executa o código real (lê arquivo, chama API, etc.) e devolve o resultado como uma nova Observation, que alimenta o próximo ciclo. A inverte a ordem e atribui ao LLM a execução direta de código, o que é incorreto. C inverte a ordem e remove o LLM do loop de decisão. D descreve um protocolo HTTP direto, sem base no conteúdo. E localiza o Function Calling erroneamente na fase Thought e nega a geração de saída estruturada, que é exatamente o que ocorre.'
+  }
+];
+
+let current = 0;
+let score = 0;
+let answered = [];
+
+function diffClass(d) {
+  return { easy:'diff-easy', medium:'diff-medium', hard:'diff-hard', extreme:'diff-extreme' }[d];
+}
+
+function aula2label(d) {
+  return { easy:'Fácil', medium:'Mediana', hard:'Difícil', extreme:'Extremamente Difícil' }[d];
+}
+
+function render() {
+  const qa = document.getElementById('quiz-area');
+  if (current >= questions.length) {
+    showResult(); return;
+  }
+  const q = questions[current];
+  const letters = ['A','B','C','D','E'];
+
+  qa.innerHTML = `
+    <div class="question-card" id="qcard">
+      <div class="q-number">
+        <span>${q.aula}</span>
+      </div>
+      <div class="diff-badge ${diffClass(q.difficulty)}">${aula2label(q.difficulty)}</div>
+      <div class="q-text">${q.text}</div>
+      <div class="options" id="opts">
+        ${q.options.map((o,i) => `
+          <button class="option" id="opt${i}" onclick="answer(${i})">
+            <span class="opt-letter">${letters[i]}</span>
+            <span>${o}</span>
+          </button>
+        `).join('')}
+      </div>
+      <div class="explanation" id="expl">
+        <div class="expl-title">Explicação</div>
+        ${q.explanation}
+      </div>
+    </div>
+    <button class="btn-next" id="btn-next" onclick="next()">
+      ${current < questions.length - 1 ? 'Próxima questão →' : 'Ver resultado →'}
+    </button>
+  `;
+}
+
+function answer(idx) {
+  const q = questions[current];
+  if (answered.includes(current)) return;
+
+  const opts = document.querySelectorAll('.option');
+  opts.forEach(o => o.disabled = true);
+
+  const isCorrect = idx === q.correct;
+  if (isCorrect) {
+    score++;
+    opts[idx].classList.add('correct');
+  } else {
+    opts[idx].classList.add('wrong');
+    opts[idx].classList.add('shake');
+    opts[q.correct].classList.add('correct');
+  }
+
+  opts.forEach((o,i) => {
+    if (i !== idx && i !== q.correct) o.classList.add('dimmed');
+  });
+
+  document.getElementById('expl').classList.add('visible');
+  document.getElementById('qcard').classList.add('answered');
+  document.getElementById('btn-next').classList.add('visible');
+
+  answered.push(current);
+
+  // Update live score
+  document.getElementById('score-live').textContent = score + (score === 1 ? ' acerto' : ' acertos');
+
+  // Store result
+  q._userAnswer = idx;
+  q._correct = isCorrect;
+}
+
+function next() {
+  current++;
+  updateProgress();
+  render();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function updateProgress() {
+  const pct = (current / questions.length) * 100;
+  document.getElementById('prog-bar').style.width = pct + '%';
+  document.getElementById('prog-label').textContent =
+    current < questions.length
+      ? `Questão ${current + 1} de ${questions.length}`
+      : 'Quiz concluído';
+}
+
+function showResult() {
+  document.getElementById('quiz-area').style.display = 'none';
+  document.getElementById('btn-next') && (document.getElementById('btn-next').style.display = 'none');
+
+  const rs = document.getElementById('result-screen');
+  rs.classList.add('visible');
+
+  document.getElementById('prog-bar').style.width = '100%';
+  document.getElementById('prog-label').textContent = 'Quiz concluído';
+
+  const pct = Math.round((score / questions.length) * 100);
+  document.getElementById('final-score').textContent = score;
+  document.getElementById('stat-acertos').textContent = score;
+  document.getElementById('stat-erros').textContent = questions.length - score;
+  document.getElementById('stat-perc').textContent = pct + '%';
+
+  // Titles
+  let title, sub;
+  if (pct === 100) { title = 'Nota 10! Perfeito.'; sub = 'Você dominou todo o conteúdo de Fundamentos de IA. Impressionante!'; }
+  else if (pct >= 80) { title = 'Excelente resultado!'; sub = 'Você demonstrou domínio sólido do conteúdo. Só alguns detalhes escaparam.'; }
+  else if (pct >= 60) { title = 'Bom trabalho!'; sub = 'Você está no caminho certo. Vale revisar as questões em que errou.'; }
+  else if (pct >= 40) { title = 'Quase lá...'; sub = 'Alguns conceitos precisam de reforço. Releia as aulas e tente novamente!'; }
+  else { title = 'Hora de revisar!'; sub = 'O conteúdo ainda precisa ser consolidado. Volte às aulas e tente de novo!'; }
+
+  document.getElementById('result-title').textContent = title;
+  document.getElementById('result-sub').textContent = sub;
+
+  // Ring animation
+  const circumference = 2 * Math.PI * 70;
+  const offset = circumference - (score / questions.length) * circumference;
+  setTimeout(() => {
+    const ring = document.getElementById('ring-fill');
+    ring.style.strokeDasharray = circumference;
+    ring.style.strokeDashoffset = offset;
+  }, 100);
+
+  // Review
+  const rl = document.getElementById('review-list');
+  const letters = ['A','B','C','D','E'];
+  rl.innerHTML = '<div style="font-family:\'Syne\',sans-serif;font-size:18px;font-weight:700;color:#fff;margin-bottom:16px">Revisão das respostas</div>' +
+    questions.map(q => `
+      <div class="review-item">
+        <div class="review-header">
+          <div class="review-icon ${q._correct ? 'ok' : 'bad'}">${q._correct ? '✓' : '✗'}</div>
+          <div class="review-q">${q.text.substring(0, 90)}${q.text.length > 90 ? '…' : ''}</div>
+        </div>
+        <div class="review-answer">
+          Sua resposta: ${letters[q._userAnswer]}
+          ${!q._correct ? ` · Correta: <span>${letters[q.correct]}</span>` : ' <span>· Correta!</span>'}
+        </div>
+      </div>
+    `).join('');
+}
+
+function restart() {
+  current = 0;
+  score = 0;
+  answered = [];
+  questions.forEach(q => { delete q._userAnswer; delete q._correct; });
+
+  document.getElementById('result-screen').classList.remove('visible');
+  document.getElementById('quiz-area').style.display = 'block';
+  document.getElementById('score-live').textContent = '0 acertos';
+  document.getElementById('prog-bar').style.width = '0%';
+  document.getElementById('prog-label').textContent = 'Questão 1 de 10';
+
+  const ring = document.getElementById('ring-fill');
+  ring.style.strokeDashoffset = 440;
+
+  render();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// Init
+render();
+</script>
+</body>
+</html>
